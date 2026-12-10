@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My To-Do</title>
+<script>
+  // Apply a saved theme choice before first paint, so a dark-mode user never sees a white flash.
+  (function () {
+    try {
+      var saved = localStorage.getItem("todo.theme");
+      if (saved === "dark" || saved === "light") document.documentElement.setAttribute("data-theme", saved);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  /* All colours live in these variables. Dark values are set twice on purpose:
+     once for a manual choice (data-theme="dark") and once for the system setting. */
+  :root {
+    color-scheme: light;
+    --bg: #f1f3f7;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #6f7685;
+    --line: #e6e9ef;
+    --accent: #3b6df0;
+    --accent-text: #3b6df0;
+    --high: #d93a3a;
+    --high-text: #d93a3a;
+    --medium: #e8a317;
+    --low: #4a90d9;
+    --overdue-bg: #fdecec;
+    --input-bg: #ffffff;
+    --surface: #fafbfc;
+    --hover: #f7f9fe;
+    --sel: #eaf0fe;
+    --out-num: #a9afbc;
+    --neutral: #aab0bd;
+    --seg-active: #ffffff;
+    --chip-bg: #eef0f4;   --chip-text: #555c6b;
+    --chip-high-bg: #fbe6e6;   --chip-high-text: #8f2222;
+    --chip-medium-bg: #fcf1d6; --chip-medium-text: #7d5806;
+    --chip-low-bg: #e3eefa;    --chip-low-text: #255a8f;
+    --tagchip-bg: #e8edf9; --tagchip-text: #2f4aa0;
+    --notice-bg: #fcf1d6; --notice-text: #7d5806;
+    --newdate-bg: #eaf0fe;
+    --overlay: rgba(31, 36, 48, 0.45);
+    --shadow: rgba(20, 30, 60, 0.08);
+    --toast-bg: #1f2430; --toast-text: #ffffff; --toast-link: #9db8ff;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #12151c;
+    --card: #1b1f2a;
+    --text: #e6e9f0;
+    --muted: #9aa2b4;
+    --line: #2e3444;
+    --accent: #4f7bf5;
+    --accent-text: #8fb0ff;
+    --high: #d94545;
+    --high-text: #ff8c8c;
+    --medium: #d89a14;
+    --low: #4a8ad0;
+    --overdue-bg: #3a2428;
+    --input-bg: #242938;
+    --surface: #212633;
+    --hover: #252b3b;
+    --sel: #26324f;
+    --out-num: #5d6578;
+    --neutral: #6c7488;
+    --seg-active: #313853;
+    --chip-bg: #2a2f3d;   --chip-text: #c3c8d4;
+    --chip-high-bg: #43262a;   --chip-high-text: #ffb3b3;
+    --chip-medium-bg: #433819; --chip-medium-text: #f3d27a;
+    --chip-low-bg: #1f3550;    --chip-low-text: #a9cdf5;
+    --tagchip-bg: #2a3350; --tagchip-text: #a9c0ff;
+    --notice-bg: #4a3a14; --notice-text: #f3d27a;
+    --newdate-bg: #26324f;
+    --overlay: rgba(0, 0, 0, 0.65);
+    --shadow: rgba(0, 0, 0, 0.4);
+    --toast-bg: #3a4157; --toast-text: #f2f4f8; --toast-link: #9db8ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #12151c;
+      --card: #1b1f2a;
+      --text: #e6e9f0;
+      --muted: #9aa2b4;
+      --line: #2e3444;
+      --accent: #4f7bf5;
+      --accent-text: #8fb0ff;
+      --high: #d94545;
+      --high-text: #ff8c8c;
+      --medium: #d89a14;
+      --low: #4a8ad0;
+      --overdue-bg: #3a2428;
+      --input-bg: #242938;
+      --surface: #212633;
+      --hover: #252b3b;
+      --sel: #26324f;
+      --out-num: #5d6578;
+      --neutral: #6c7488;
+      --seg-active: #313853;
+      --chip-bg: #2a2f3d;   --chip-text: #c3c8d4;
+      --chip-high-bg: #43262a;   --chip-high-text: #ffb3b3;
+      --chip-medium-bg: #433819; --chip-medium-text: #f3d27a;
+      --chip-low-bg: #1f3550;    --chip-low-text: #a9cdf5;
+      --tagchip-bg: #2a3350; --tagchip-text: #a9c0ff;
+      --notice-bg: #4a3a14; --notice-text: #f3d27a;
+      --newdate-bg: #26324f;
+      --overlay: rgba(0, 0, 0, 0.65);
+      --shadow: rgba(0, 0, 0, 0.4);
+      --toast-bg: #3a4157; --toast-text: #f2f4f8; --toast-link: #9db8ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 640px;
+    margin: 0 auto;
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: 0 4px 24px var(--shadow);
+    padding: 24px;
+  }
+  h1 { margin: 0 0 16px; font-size: 1.6rem; }
+
+  form { display: flex; gap: 8px; margin-bottom: 12px; }
+  form input[type="text"], .search {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--text);
+  }
+  form button {
+    width: 44px;
+    font-size: 1.4rem;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  .search { width: 100%; flex: none; display: block; margin-bottom: 12px; padding: 8px 12px; font-size: 0.92rem; }
+  .tag-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; color: var(--muted); }
+  .filter-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tagchip-bg); color: var(--tagchip-text); border-radius: 999px; padding: 2px 4px 2px 10px; font-weight: 600; }
+  .filter-chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 6px; }
+
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; }
+  .filters button {
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .filters button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+    border-left: 4px solid transparent;
+    border-radius: 4px;
+  }
+  li.overdue { background: var(--overdue-bg); border-left-color: var(--high); }
+  li.done .text { text-decoration: line-through; color: var(--muted); }
+  li.done { opacity: 0.7; }
+
+  li input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; flex: none; }
+  .text { flex: 1 1 180px; min-width: 0; word-break: break-word; cursor: text; }
+  .edit-input { flex: 1 1 180px; min-width: 0; padding: 4px 6px; font-size: 1rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--input-bg); color: var(--text); }
+
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .urgency, .deadline, .repeat {
+    padding: 3px 6px;
+    font-size: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text);
+  }
+  .urgency { font-weight: 600; }
+  .urgency.high { color: #fff; background: var(--high); border-color: var(--high); }
+  .urgency.medium { color: #fff; background: var(--medium); border-color: var(--medium); }
+  .urgency.low { color: #fff; background: var(--low); border-color: var(--low); }
+  .rep { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+  li.overdue .deadline { color: var(--high-text); border-color: var(--high); font-weight: 600; }
+  .overdue-label { color: var(--high-text); font-size: 0.75rem; font-weight: 700; }
+
+  .meta { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 28px; margin-top: -2px; }
+  .tagchip { border: 0; background: var(--tagchip-bg); color: var(--tagchip-text); font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; cursor: pointer; font-family: inherit; }
+  .tagchip:hover { text-decoration: underline; }
+  .repeats { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+
+  .delete {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .delete:hover { color: var(--high-text); background: var(--overdue-bg); }
+
+  .empty { text-align: center; color: var(--muted); padding: 24px 0; }
+
+  footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: var(--muted); font-size: 0.9rem; }
+  #clear-done { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; }
+  #clear-done:hover { color: var(--high-text); text-decoration: underline; }
+
+  .notice { margin: -8px 0 14px; padding: 8px 12px; font-size: 0.8rem; background: var(--notice-bg); color: var(--notice-text); border-radius: 8px; }
+
+  /* View toggle, theme button and Reschedule button */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; background: var(--bg); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+  .seg button.active { background: var(--seg-active); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+  .btn { border: 1px solid var(--line); background: var(--input-bg); color: var(--text); border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  #resched-btn { border-radius: 999px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; }
+  #theme-btn { border-radius: 999px; width: 34px; height: 34px; padding: 0; font-size: 1rem; line-height: 1; }
+  .badge { background: var(--high); color: #fff; border-radius: 999px; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; }
+  .tag { color: #fff; font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--neutral); }
+  .tag.high { background: var(--high); } .tag.medium { background: var(--medium); } .tag.low { background: var(--low); }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); align-items: center; }
+  .tools .label { color: var(--muted); font-size: 0.8rem; margin-right: 2px; }
+
+  /* Calendar */
+  .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .cal-nav h2 { margin: 0; font-size: 1.15rem; flex: 1; }
+  .cal-nav button { border: 1px solid var(--line); background: var(--input-bg); color: var(--text); border-radius: 8px; height: 32px; min-width: 32px; padding: 0 10px; font-size: 0.85rem; cursor: pointer; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .dow { padding: 7px 0; text-align: center; font-size: 0.72rem; font-weight: 600; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--line); }
+  .day { min-height: 84px; padding: 5px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; cursor: pointer; min-width: 0; background: var(--card); }
+  .day:nth-child(7n + 14) { border-right: 0; }
+  .day:hover { background: var(--hover); }
+  .day.out { background: var(--surface); }
+  .day.out .num { color: var(--out-num); }
+  .day.sel { background: var(--sel); }
+  .num { font-size: 0.75rem; font-weight: 600; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+  .day.today .num { background: var(--accent); color: #fff; }
+  .chip { font-size: 0.7rem; line-height: 1.25; padding: 2px 5px; border-radius: 5px; border-left: 3px solid var(--neutral); background: var(--chip-bg); color: var(--chip-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.high { background: var(--chip-high-bg); border-color: var(--high); color: var(--chip-high-text); }
+  .chip.medium { background: var(--chip-medium-bg); border-color: var(--medium); color: var(--chip-medium-text); }
+  .chip.low { background: var(--chip-low-bg); border-color: var(--low); color: var(--chip-low-text); }
+  .chip.over { background: var(--overdue-bg); border-color: var(--high); color: var(--high-text); font-weight: 600; }
+  .chip.done { opacity: 0.5; text-decoration: line-through; }
+  .more { font-size: 0.7rem; color: var(--accent-text); font-weight: 600; padding-left: 4px; }
+  .dots { display: none; gap: 3px; flex-wrap: wrap; justify-content: center; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--neutral); }
+  .dot.high { background: var(--high); } .dot.medium { background: var(--medium); } .dot.low { background: var(--low); }
+  .cal-note { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+  .linkbtn { border: 0; background: none; padding: 0; color: var(--accent-text); font-size: inherit; text-decoration: underline; cursor: pointer; }
+  .day-panel { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 4px 16px var(--shadow); }
+  .day-panel h3 { margin: 0 0 6px; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
+  .x { border: 0; background: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; padding: 0 4px; }
+  .day-panel .empty { padding: 10px 0; }
+  .prow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 8px 6px; border-top: 1px solid var(--line); border-left: 4px solid transparent; border-radius: 4px; }
+  .prow.overdue { background: var(--overdue-bg); border-left-color: var(--high); }
+  .prow input[type="checkbox"] { width: 18px; height: 18px; flex: none; cursor: pointer; }
+  .prow .ptext { flex: 1; min-width: 0; word-break: break-word; }
+  .prow.done .ptext { text-decoration: line-through; color: var(--muted); }
+  .prow.done { opacity: 0.7; }
+
+  /* Reschedule modal */
+  .overlay { position: fixed; inset: 0; background: var(--overlay); display: none; align-items: flex-start; justify-content: center; padding: 24px 12px; overflow: auto; z-index: 10; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--card); color: var(--text); border-radius: 14px; width: 100%; max-width: 540px; padding: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+  .modal h2 { margin: 0 0 4px; font-size: 1.35rem; display: flex; justify-content: space-between; align-items: center; }
+  .modal .sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 14px; }
+  .sug { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 7px; }
+  .sug.over { border-left: 4px solid var(--high); }
+  .sug-head { display: flex; align-items: center; gap: 10px; }
+  .sug-head .ptext { flex: 1; font-weight: 600; min-width: 0; word-break: break-word; }
+  .dates { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; flex-wrap: wrap; }
+  .old { color: var(--high-text); text-decoration: line-through; }
+  .nodl { color: var(--muted); }
+  .newdate { background: var(--newdate-bg); color: var(--accent-text); font-weight: 700; border-radius: 6px; padding: 2px 9px; }
+  .dates input[type="date"] { font: inherit; font-size: 0.85rem; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; background: var(--input-bg); color: var(--text); }
+  .why { font-size: 0.78rem; color: var(--muted); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .group { margin: 16px 0 10px; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; background: none; border: 0; padding: 0; cursor: pointer; }
+  .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; background: var(--toast-bg); color: var(--toast-text); border: 1px solid var(--line); padding: 9px 16px; border-radius: 999px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 20; }
+  .toast.show { opacity: 1; pointer-events: auto; }
+  .toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast button { border: 0; background: none; color: var(--toast-link); font-weight: 700; font-size: 0.85rem; cursor: pointer; padding: 0; text-decoration: underline; }
+
+  @media (max-width: 520px) {
+    body { padding: 12px 8px; }
+    .card { padding: 16px; border-radius: 10px; }
+    .day { min-height: 46px; padding: 3px; align-items: center; }
+    .day .chip, .day .more { display: none; }
+    .day .dots { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>My To-Do</h1>
+  <p class="notice" id="notice" hidden>Database server not running: tasks are saved in this browser only. Start it with <code>python server.py</code>.</p>
+
+  <form id="add-form">
+    <input type="text" id="new-text" placeholder="Add a task... (use #tags)" autocomplete="off" aria-label="New task">
+    <button type="submit" aria-label="Add task">+</button>
+  </form>
+
+  <input type="search" class="search" id="search" placeholder="Search tasks or #tags..." autocomplete="off" aria-label="Search tasks">
+  <div class="tag-filter" id="tag-filter" hidden></div>
+
+  <div class="topbar">
+    <div class="seg" id="view-toggle">
+      <button type="button" data-view="list" class="active">List</button>
+      <button type="button" data-view="calendar">Calendar</button>
+    </div>
+    <div class="top-right">
+      <button type="button" class="btn" id="theme-btn" aria-label="Switch theme"></button>
+      <button type="button" class="btn" id="resched-btn"><span>&#8635; Reschedule</span><span class="badge" id="resched-badge">0</span></button>
+    </div>
+  </div>
+
+  <div id="list-view">
+    <div class="filters" id="filters">
+      <button type="button" data-filter="all" class="active">All</button>
+      <button type="button" data-filter="active">Active</button>
+      <button type="button" data-filter="done">Done</button>
+    </div>
+
+    <ul id="list"></ul>
+
+    <footer>
+      <span id="count"></span>
+      <button type="button" id="clear-done">Clear done</button>
+    </footer>
+  </div>
+
+  <div id="cal-view" hidden>
+    <div class="cal-nav">
+      <button type="button" id="cal-prev" aria-label="Previous month">&#8249;</button>
+      <h2 id="cal-title"></h2>
+      <button type="button" id="cal-today">Today</button>
+      <button type="button" id="cal-next" aria-label="Next month">&#8250;</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-note" id="cal-note"></div>
+    <div class="day-panel" id="day-panel" hidden></div>
+  </div>
+
+  <div class="tools">
+    <span class="label">Backup</span>
+    <button type="button" class="btn" id="export-json">Export JSON</button>
+    <button type="button" class="btn" id="export-csv">Export CSV</button>
+    <button type="button" class="btn" id="import-btn">Import JSON</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resched-title">
+    <h2><span id="resched-title">Reschedule</span><button type="button" class="x" id="resched-x" aria-label="Close">&times;</button></h2>
+    <p class="sub" id="resched-sub"></p>
+    <div id="resched-body"></div>
+    <div class="modal-foot">
+      <span>At most 3 open tasks per day, weekdays only.</span>
+      <span><button type="button" class="btn" id="resched-close">Close</button> <button type="button" class="btn primary" id="resched-all">Accept all</button></span>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
+
+<script>
+(function () {
+  var STORAGE_KEY = "todo.items";
+  var URGENCY_RANK = { high: 0, medium: 1, low: 2 };
+  var MIGRATED_KEY = "todo.migrated";
+  var THEME_KEY = "todo.theme";
+  var MAX_TAGS = 10;
+  var TAG_RE = /^[a-z0-9_-]{1,20}$/;
+  var REPEATS = ["daily", "weekly", "monthly"];
+  var items = [];
+  var useApi = false;            // true when server.py is reachable; otherwise fall back to localStorage
+  var saveChain = Promise.resolve();
+  var filter = "all";
+  var search = "";               // search box text (memory only)
+  var tagFilter = null;          // active tag filter (memory only)
+
+  var listEl = document.getElementById("list");
+  var formEl = document.getElementById("add-form");
+  var inputEl = document.getElementById("new-text");
+  var countEl = document.getElementById("count");
+  var filtersEl = document.getElementById("filters");
+  var clearBtn = document.getElementById("clear-done");
+  var searchEl = document.getElementById("search");
+  var tagFilterEl = document.getElementById("tag-filter");
+
+  // Fallback storage, used only when the page is opened without server.py.
+  function loadLocal() {
+    try {
+      var data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(data) ? data.map(cleanItem) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // Tags: lowercase, only a-z 0-9 _ -, 1 to 20 characters, no duplicates, at most 10. Invalid ones are dropped.
+  function normTags(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (t) {
+      if (typeof t !== "string") return;
+      t = t.toLowerCase();
+      if (TAG_RE.test(t) && out.indexOf(t) === -1 && out.length < MAX_TAGS) out.push(t);
+    });
+    return out;
+  }
+
+  // Whitelists, so odd values ("toString", a 5-digit year) can never reach the data or the server.
+  function cleanUrgency(u) { return u === "low" || u === "medium" || u === "high" ? u : null; }
+  function urgencyRank(u) { return Object.prototype.hasOwnProperty.call(URGENCY_RANK, u) ? URGENCY_RANK[u] : 3; }
+  function isValidDate(s) {
+    return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && fmtDate(parseDate(s)) === s;
+  }
+
+  function cleanItem(it) {
+    return {
+      id: it.id,
+      text: it.text,
+      urgency: cleanUrgency(it.urgency),
+      deadline: isValidDate(it.deadline) ? it.deadline : null,
+      done: !!it.done,
+      tags: normTags(it.tags),
+      repeat: REPEATS.indexOf(it.repeat) !== -1 ? it.repeat : null
+    };
+  }
+
+  function plainItems() {
+    return items.map(cleanItem);
+  }
+
+  // "Buy milk #home #weekly" -> text "Buy milk", tags [home, weekly]. A # followed by anything
+  // else (or a tag that is too long, duplicated, or past the 10th) stays as plain text.
+  function parseTaskInput(raw) {
+    var tags = [];
+    var text = raw.replace(/(^|\s)#([A-Za-z0-9_-]{1,20})(?=\s|$)/g, function (m, pre, tag) {
+      tag = tag.toLowerCase();
+      if (tags.indexOf(tag) !== -1) return pre;
+      if (tags.length >= MAX_TAGS) return m;
+      tags.push(tag);
+      return pre;
+    });
+    text = text.replace(/\s{2,}/g, " ").trim();
+    if (!text) return { text: raw.trim(), tags: [] };   // only tags typed: keep it as plain text
+    return { text: text, tags: tags };
+  }
+
+  function putItems(list) {
+    return fetch("/api/items", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(list)
+    }).then(function (r) { if (!r.ok) throw new Error("save failed"); });
+  }
+
+  // Saves are queued so they reach the database in the order they were made.
+  function save() {
+    if (!useApi) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(plainItems())); } catch (e) {}
+      return;
+    }
+    var snapshot = plainItems();
+    saveChain = saveChain.then(function () { return putItems(snapshot); }).catch(function () { toast("Could not save to the database"); });
+  }
+
+  // Load from the database. If it is empty and this browser has older tasks, import them once.
+  function init() {
+    fetch("/api/items", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no api"); return r.json(); })
+      .then(function (data) {
+        useApi = true;
+        items = data.map(cleanItem);
+        var local = loadLocal(), migrated = false;
+        try { migrated = !!localStorage.getItem(MIGRATED_KEY); } catch (e) {}
+        if (!items.length && local.length && !migrated) {
+          return putItems(local).then(function () {
+            items = local;
+            try { localStorage.setItem(MIGRATED_KEY, "1"); } catch (e) {}
+            toast("Imported " + local.length + " task" + (local.length === 1 ? "" : "s") + " from this browser");
+          }).catch(function () {});
+        }
+        try { localStorage.setItem(MIGRATED_KEY, "1"); } catch (e) {}
+      })
+      .catch(function () {
+        useApi = false;
+        items = loadLocal();
+        document.getElementById("notice").hidden = false;
+      })
+      .then(render);
+  }
+
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  function isOverdue(item) {
+    return !item.done && !!item.deadline && item.deadline < todayStr();
+  }
+
+  // Open items first, then by deadline (soonest, none last), then urgency, then oldest first.
+  function compare(a, b) {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.deadline !== b.deadline) {
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return a.deadline < b.deadline ? -1 : 1;
+    }
+    var ra = urgencyRank(a.urgency), rb = urgencyRank(b.urgency);
+    if (ra !== rb) return ra - rb;
+    return a.id - b.id;
+  }
+
+  function formatDate(str) {
+    var p = str.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function el(tag, className, text) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // Search box and tag filter: the items to show in the list and the calendar.
+  function matchesSearch(it) {
+    var q = search.trim().toLowerCase();
+    if (!q) return true;
+    var tagQ = q.charAt(0) === "#" ? q.slice(1) : q;
+    return it.text.toLowerCase().indexOf(q) !== -1 ||
+      (it.tags || []).some(function (t) { return t.indexOf(tagQ) !== -1; });
+  }
+  function isShown(it) {
+    return matchesSearch(it) && (!tagFilter || (it.tags || []).indexOf(tagFilter) !== -1);
+  }
+  function isFiltering() { return !!search.trim() || !!tagFilter; }
+
+  function tagChips(it) {
+    return (it.tags || []).map(function (t) {
+      var b = el("button", "tagchip", "#" + t);
+      b.type = "button";
+      b.dataset.tag = t;
+      b.title = "Filter by #" + t;
+      return b;
+    });
+  }
+
+  function renderTagFilter() {
+    tagFilterEl.textContent = "";
+    tagFilterEl.hidden = !tagFilter;
+    if (!tagFilter) return;
+    tagFilterEl.appendChild(el("span", "", "Filtering by tag:"));
+    var chip = el("span", "filter-chip", "#" + tagFilter);
+    var x = el("button", "", "×");
+    x.type = "button";
+    x.id = "tag-clear";
+    x.setAttribute("aria-label", "Clear tag filter");
+    chip.appendChild(x);
+    tagFilterEl.appendChild(chip);
+  }
+
+  function renderList() {
+    listEl.textContent = "";
+    var visible = items.filter(function (it) {
+      if (!isShown(it)) return false;
+      if (filter === "active") return !it.done;
+      if (filter === "done") return it.done;
+      return true;
+    }).sort(compare);
+
+    if (visible.length === 0) {
+      var msg = isFiltering() ? "No tasks match your search." : (filter === "all" ? "Nothing here yet. Add your first task above." : "No tasks in this view.");
+      var li = el("li", "empty", msg);
+      li.style.border = "none";
+      li.style.justifyContent = "center";
+      listEl.appendChild(li);
+    }
+
+    visible.forEach(function (it) {
+      var li = el("li");
+      li.dataset.id = it.id;
+      if (it.done) li.classList.add("done");
+      if (isOverdue(it)) li.classList.add("overdue");
+
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = it.done;
+      cb.setAttribute("aria-label", "Mark done");
+      li.appendChild(cb);
+
+      li.appendChild(el("span", "text", it.text));
+
+      var controls = el("div", "controls");
+
+      var sel = el("select", "urgency" + (it.urgency ? " " + it.urgency : ""));
+      sel.setAttribute("aria-label", "Urgency");
+      [["", "Urgency"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]].forEach(function (o) {
+        var opt = el("option", "", o[1]);
+        opt.value = o[0];
+        if ((it.urgency || "") === o[0]) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      controls.appendChild(sel);
+
+      var date = el("input", "deadline");
+      date.type = "date";
+      date.max = "9999-12-31";
+      date.value = it.deadline || "";
+      date.title = it.deadline ? "Due " + formatDate(it.deadline) : "Set a deadline";
+      date.setAttribute("aria-label", "Deadline");
+      controls.appendChild(date);
+
+      var rep = el("label", "rep");
+      rep.appendChild(el("span", "", "Repeat"));
+      var rsel = el("select", "repeat");
+      rsel.setAttribute("aria-label", "Repeat");
+      [["", "None"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]].forEach(function (o) {
+        var opt = el("option", "", o[1]);
+        opt.value = o[0];
+        if ((it.repeat || "") === o[0]) opt.selected = true;
+        rsel.appendChild(opt);
+      });
+      rep.appendChild(rsel);
+      controls.appendChild(rep);
+
+      if (isOverdue(it)) controls.appendChild(el("span", "overdue-label", "OVERDUE"));
+
+      var del = el("button", "delete", "✕");
+      del.type = "button";
+      del.setAttribute("aria-label", "Delete task");
+      controls.appendChild(del);
+
+      li.appendChild(controls);
+
+      if ((it.tags && it.tags.length) || it.repeat) {
+        var meta = el("div", "meta");
+        tagChips(it).forEach(function (c) { meta.appendChild(c); });
+        if (it.repeat) meta.appendChild(el("span", "repeats", "repeats " + it.repeat));
+        li.appendChild(meta);
+      }
+      listEl.appendChild(li);
+    });
+
+    var left = items.filter(function (it) { return !it.done; }).length;
+    countEl.textContent = left + (left === 1 ? " item left" : " items left");
+    clearBtn.style.visibility = items.some(function (it) { return it.done; }) ? "visible" : "hidden";
+
+    Array.prototype.forEach.call(filtersEl.children, function (b) {
+      b.classList.toggle("active", b.dataset.filter === filter);
+    });
+  }
+
+  function findItem(li) {
+    var id = Number(li.dataset.id);
+    return items.filter(function (it) { return it.id === id; })[0];
+  }
+
+  function change() { save(); render(); }
+
+  // ---- Recurring tasks ----
+  // Pure date maths. Returns the next deadline (YYYY-MM-DD) for a repeating task: the old
+  // deadline (or today if none) plus one interval, then more intervals until it is today or later.
+  // Months are counted from the original date and clamped, so 31 Jan + 1 month is 28 or 29 Feb.
+  function addMonths(s, n) {
+    var p = s.split("-");
+    var y = +p[0], m = +p[1] - 1, d = +p[2];
+    var last = new Date(y, m + n + 1, 0).getDate();
+    return fmtDate(new Date(y, m + n, Math.min(d, last)));
+  }
+  function nextOccurrence(deadline, repeat, today) {
+    var base = deadline || today;
+    function step(k) {
+      if (repeat === "daily") return addDays(base, k);
+      if (repeat === "weekly") return addDays(base, 7 * k);
+      return addMonths(base, k);
+    }
+    var k = 1, r = step(1);
+    while (r < today && k < 100000) { k++; r = step(k); }
+    return r;
+  }
+
+  function newId() {
+    var id = Date.now();
+    while (items.some(function (it) { return it.id === id; })) id++;
+    return id;
+  }
+
+  // Tick or untick a task. Ticking a repeating task also creates the next open copy.
+  function setDone(item, done) {
+    item.done = done;
+    if (done && item.repeat) {
+      var next = nextOccurrence(item.deadline, item.repeat, todayStr());
+      items.push({ id: newId(), text: item.text, urgency: item.urgency, deadline: next, done: false, tags: (item.tags || []).slice(), repeat: item.repeat });
+      toast("Next one scheduled for " + niceDate(next), 3000);
+    }
+    change();
+  }
+
+  // ---- Delete with undo (one level) ----
+  function deleteItems(list, customLabel) {
+    if (!list.length) return;
+    var removed = list.slice();
+    items = items.filter(function (it) { return removed.indexOf(it) === -1; });
+    var label = customLabel ? customLabel : removed.length === 1 ? "Deleted \"" + removed[0].text + "\"" : "Deleted " + removed.length + " tasks";
+    change();
+    showToast(label, function () {
+      removed.forEach(function (it) {
+        if (!itemById(it.id)) items.push(it);
+      });
+      change();
+      toast("Restored " + (removed.length === 1 ? "1 task" : removed.length + " tasks"));
+    }, 6000);
+  }
+
+  // Add
+  formEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var raw = inputEl.value.trim();
+    if (!raw) return;
+    var parsed = parseTaskInput(raw);
+    items.push({ id: newId(), text: parsed.text, urgency: null, deadline: null, done: false, tags: parsed.tags, repeat: null });
+    inputEl.value = "";
+    inputEl.focus();
+    change();
+  });
+
+  // Toggle done, delete, tag chips
+  listEl.addEventListener("click", function (e) {
+    var chip = e.target.closest(".tagchip");
+    if (chip) { tagFilter = chip.dataset.tag; render(); return; }
+    var li = e.target.closest("li");
+    if (!li || !li.dataset.id) return;
+    var item = findItem(li);
+    if (!item) return;
+    if (e.target.matches('input[type="checkbox"]')) {
+      setDone(item, e.target.checked);
+    } else if (e.target.closest(".delete")) {
+      deleteItems([item]);
+    }
+  });
+
+  // Urgency, deadline and repeat changes
+  listEl.addEventListener("change", function (e) {
+    var li = e.target.closest("li");
+    if (!li || !li.dataset.id) return;
+    var item = findItem(li);
+    if (!item) return;
+    if (e.target.matches(".urgency")) {
+      item.urgency = e.target.value || null;
+      change();
+    } else if (e.target.matches(".deadline")) {
+      var v = e.target.value;
+      if (v && !isValidDate(v)) { render(); return; }   // ignore bad input (e.g. a 5-digit year) and reset the box
+      item.deadline = v || null;
+      change();
+    } else if (e.target.matches(".repeat")) {
+      item.repeat = e.target.value || null;
+      change();
+    }
+  });
+
+  // Edit text on double-click (the box shows "text #tag #tag")
+  listEl.addEventListener("dblclick", function (e) {
+    var span = e.target.closest(".text");
+    if (!span) return;
+    var li = span.closest("li");
+    var item = findItem(li);
+    if (!item) return;
+    var input = el("input", "edit-input");
+    input.type = "text";
+    var initial = [item.text].concat((item.tags || []).map(function (t) { return "#" + t; })).join(" ");
+    input.value = initial;
+    var finished = false;
+    function finish(saveIt) {
+      if (finished) return;
+      finished = true;
+      if (saveIt) {
+        var raw = input.value.trim();
+        if (input.value === initial) {
+          // unchanged: keep text and tags exactly as they were (re-parsing could rotate tags past the 10 limit)
+        } else if (raw) {
+          var parsed = parseTaskInput(raw);
+          item.text = parsed.text;
+          item.tags = parsed.tags;
+          save();
+        } else {
+          deleteItems([item]);   // empty text deletes the task (with undo)
+        }
+      }
+      render();
+    }
+    input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") finish(true);
+      else if (ev.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", function () { finish(true); });
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+  });
+
+  // Filters
+  filtersEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    filter = b.dataset.filter;
+    render();
+  });
+
+  // Search and tag filter
+  searchEl.addEventListener("input", function () { search = searchEl.value; render(); });
+  tagFilterEl.addEventListener("click", function (e) {
+    if (e.target.id === "tag-clear") { tagFilter = null; render(); }
+  });
+
+  // Clear done
+  clearBtn.addEventListener("click", function () {
+    var gone = items.filter(function (it) { return it.done && isShown(it); });   // only done tasks currently shown
+    deleteItems(gone, "Cleared " + gone.length + " done task" + (gone.length === 1 ? "" : "s"));
+  });
+
+  // ================= Calendar view and smart rescheduling =================
+  var VIEW_KEY = "todo.view";
+  var DAY_CAP = 3;                                            // max open tasks per day when suggesting
+  var URGENCY_OFFSET = { high: 0, medium: 2, low: 5, none: 7 }; // days after today
+  var view = loadView();
+  var month = startOfMonth(new Date());
+  var selDay = null;
+  var skipped = {};      // task ids skipped this session (memory only)
+  var picked = {};       // task id -> date the user chose in the panel
+  var editingId = null;
+  var noDeadlineOpen = false;
+
+  var listViewEl = document.getElementById("list-view");
+  var calViewEl = document.getElementById("cal-view");
+  var viewToggleEl = document.getElementById("view-toggle");
+  var gridEl = document.getElementById("cal-grid");
+  var dayPanelEl = document.getElementById("day-panel");
+  var calNoteEl = document.getElementById("cal-note");
+  var overlayEl = document.getElementById("overlay");
+  var reschedBtn = document.getElementById("resched-btn");
+  var reschedBadge = document.getElementById("resched-badge");
+  var reschedBody = document.getElementById("resched-body");
+  var reschedAll = document.getElementById("resched-all");
+  var toastEl = document.getElementById("toast");
+  var toastMsgEl = document.getElementById("toast-msg");
+  var undoBtn = document.getElementById("toast-undo");
+
+  function loadView() {
+    try { return localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "list"; } catch (e) { return "list"; }
+  }
+  function saveView() {
+    try { localStorage.setItem(VIEW_KEY, view); } catch (e) {}
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function fmtDate(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDate(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(s, n) { var d = parseDate(s); d.setDate(d.getDate() + n); return fmtDate(d); }
+  function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function isWeekend(s) { var w = parseDate(s).getDay(); return w === 0 || w === 6; }
+  function niceDate(s) { return parseDate(s).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function itemById(id) { return items.filter(function (it) { return it.id === id; })[0]; }
+
+  // ---- Toast (with an optional Undo button; the pointer over it pauses the timer) ----
+  var undoAction = null;
+  function hideToast() {
+    toastEl.classList.remove("show");
+    undoAction = null;
+  }
+  function startToastTimer(ms) {
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(hideToast, ms);
+  }
+  function showToast(msg, onUndo, ms) {
+    toastMsgEl.textContent = msg;
+    undoAction = onUndo || null;
+    undoBtn.hidden = !onUndo;
+    toast.ms = ms || 1800;
+    toastEl.classList.add("show");
+    startToastTimer(toast.ms);
+  }
+  function toast(msg, ms) { showToast(msg, null, ms); }
+  toastEl.addEventListener("mouseenter", function () { clearTimeout(toast.timer); });
+  toastEl.addEventListener("mouseleave", function () { if (toastEl.classList.contains("show")) startToastTimer(toast.ms); });
+  undoBtn.addEventListener("click", function () {
+    var fn = undoAction;
+    hideToast();
+    if (fn) fn();
+  });
+
+  // Pure function: which open tasks need a new deadline, and what to suggest.
+  // Targets: open tasks that are overdue, plus open tasks with no deadline.
+  function suggestDeadlines(all, today) {
+    var needs = all.filter(function (it) { return !it.done && (!it.deadline || it.deadline < today); });
+    var needIds = {};
+    needs.forEach(function (it) { needIds[it.id] = true; });
+
+    var load = {};  // open tasks already due per day (excluding the ones being rescheduled)
+    all.forEach(function (it) {
+      if (!it.done && it.deadline && !needIds[it.id]) load[it.deadline] = (load[it.deadline] || 0) + 1;
+    });
+
+    needs.sort(function (a, b) {  // most urgent first, then the longest overdue, then oldest
+      var ra = urgencyRank(a.urgency), rb = urgencyRank(b.urgency);
+      if (ra !== rb) return ra - rb;
+      var da = a.deadline || "9999-12-31", db = b.deadline || "9999-12-31";
+      if (da !== db) return da < db ? -1 : 1;
+      return a.id - b.id;
+    });
+
+    var labels = {
+      high: "High urgency: due today",
+      medium: "Medium urgency: +2 days",
+      low: "Low urgency: +5 days",
+      none: "No urgency set: +7 days"
+    };
+
+    return needs.map(function (it) {
+      var key = cleanUrgency(it.urgency) || "none";
+      var first = addDays(today, URGENCY_OFFSET[key]);
+      var date = first, weekend = false, busy = false;
+      while (isWeekend(date) || (load[date] || 0) >= DAY_CAP) {
+        if (isWeekend(date)) weekend = true; else busy = true;
+        date = addDays(date, 1);
+      }
+      load[date] = (load[date] || 0) + 1;
+      var reason = labels[key];
+      if (date !== first) {
+        var why = [];
+        if (weekend) why.push("weekend skipped");
+        if (busy) why.push("day already has " + DAY_CAP + " tasks");
+        reason += ", would be " + niceDate(first) + ", moved to " + niceDate(date) + " (" + why.join(", ") + ")";
+      }
+      return { id: it.id, date: date, reason: reason + ".", overdue: !!it.deadline };
+    });
+  }
+
+  function overdueCount() { return items.filter(isOverdue).length; }
+
+  // ---- Calendar rendering ----
+  function dayRow(it) {
+    var r = el("div", "prow" + (it.done ? " done" : "") + (isOverdue(it) ? " overdue" : ""));
+    r.dataset.id = it.id;
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = it.done;
+    cb.setAttribute("aria-label", "Mark done");
+    r.appendChild(cb);
+    r.appendChild(el("span", "ptext", it.text));
+    if (it.urgency) r.appendChild(el("span", "tag " + it.urgency, capital(it.urgency)));
+    var del = el("button", "delete", "✕");
+    del.type = "button";
+    del.setAttribute("aria-label", "Delete task");
+    r.appendChild(del);
+    if ((it.tags && it.tags.length) || it.repeat) {
+      var meta = el("div", "meta");
+      tagChips(it).forEach(function (c) { meta.appendChild(c); });
+      if (it.repeat) meta.appendChild(el("span", "repeats", "repeats " + it.repeat));
+      r.appendChild(meta);
+    }
+    return r;
+  }
+
+  function renderCalendar() {
+    var y = month.getFullYear(), m = month.getMonth();
+    document.getElementById("cal-title").textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    gridEl.textContent = "";
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (d) { gridEl.appendChild(el("div", "dow", d)); });
+
+    var lead = (new Date(y, m, 1).getDay() + 6) % 7;            // Monday-first
+    var weeks = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7);
+    var today = todayStr();
+    var shown = items.filter(isShown);
+    var byDate = {};
+    shown.forEach(function (it) { if (it.deadline) (byDate[it.deadline] = byDate[it.deadline] || []).push(it); });
+
+    for (var k = 0; k < weeks * 7; k++) {
+      var d = new Date(y, m, 1 - lead + k);
+      var s = fmtDate(d);
+      var cell = el("div", "day" + (d.getMonth() !== m ? " out" : "") + (s === today ? " today" : "") + (s === selDay ? " sel" : ""));
+      cell.dataset.date = s;
+      cell.appendChild(el("div", "num", String(d.getDate())));
+      var list = (byDate[s] || []).slice().sort(compare);
+      list.slice(0, 3).forEach(function (it) {
+        cell.appendChild(el("div", "chip " + (isOverdue(it) ? "over" : (it.urgency || "")) + (it.done ? " done" : ""), it.text));
+      });
+      if (list.length > 3) cell.appendChild(el("div", "more", "+" + (list.length - 3) + " more"));
+      var dots = el("div", "dots");
+      list.slice(0, 4).forEach(function (it) { dots.appendChild(el("span", "dot " + (it.urgency || ""))); });
+      cell.appendChild(dots);
+      gridEl.appendChild(cell);
+    }
+
+    calNoteEl.textContent = "";
+    var nd = shown.filter(function (it) { return !it.deadline && !it.done; }).length;
+    if (nd) {
+      var a = el("button", "linkbtn", nd + " open task" + (nd === 1 ? " has" : "s have") + " no deadline");
+      a.type = "button";
+      a.id = "go-list";
+      calNoteEl.appendChild(a);
+    }
+    renderDayPanel();
+  }
+
+  function renderDayPanel() {
+    if (!selDay) { dayPanelEl.hidden = true; return; }
+    dayPanelEl.hidden = false;
+    dayPanelEl.textContent = "";
+    var list = items.filter(function (it) { return it.deadline === selDay && isShown(it); }).sort(compare);
+    var h = el("h3", "", niceDate(selDay) + " · " + list.length + " task" + (list.length === 1 ? "" : "s"));
+    var x = el("button", "x", "×");
+    x.type = "button";
+    x.id = "day-close";
+    x.setAttribute("aria-label", "Close day");
+    h.appendChild(x);
+    dayPanelEl.appendChild(h);
+    if (!list.length) dayPanelEl.appendChild(el("div", "empty", "Nothing due this day."));
+    list.forEach(function (it) { dayPanelEl.appendChild(dayRow(it)); });
+  }
+
+  // ---- Reschedule panel ----
+  function suggestionCard(s) {
+    var it = itemById(s.id);
+    var date = picked[s.id] || s.date;
+    var c = el("div", "sug" + (s.overdue ? " over" : ""));
+    c.dataset.id = s.id;
+    var head = el("div", "sug-head");
+    head.appendChild(el("span", "ptext", it.text));
+    if (it.urgency) head.appendChild(el("span", "tag " + it.urgency, capital(it.urgency)));
+    c.appendChild(head);
+
+    var dates = el("div", "dates");
+    dates.appendChild(el("span", it.deadline ? "old" : "nodl", it.deadline ? niceDate(it.deadline) : "No deadline"));
+    dates.appendChild(el("span", "", "→"));
+    if (editingId === s.id) {
+      var inp = el("input");
+      inp.type = "date";
+      inp.min = todayStr();
+      inp.max = "9999-12-31";
+      inp.value = date;
+      inp.dataset.role = "date";
+      inp.setAttribute("aria-label", "New deadline");
+      dates.appendChild(inp);
+    } else {
+      dates.appendChild(el("span", "newdate", niceDate(date)));
+    }
+    c.appendChild(dates);
+    c.appendChild(el("div", "why", picked[s.id] ? "Date chosen by you." : s.reason));
+
+    var acts = el("div", "acts");
+    [["Accept", "btn primary", "accept"], [editingId === s.id ? "Done" : "Edit date", "btn", "edit"], ["Skip", "btn", "skip"]].forEach(function (o) {
+      var b = el("button", o[1], o[0]);
+      b.type = "button";
+      b.dataset.act = o[2];
+      acts.appendChild(b);
+    });
+    c.appendChild(acts);
+    return c;
+  }
+
+  function currentSuggestions() {
+    return suggestDeadlines(items, todayStr()).filter(function (s) { return !skipped[s.id]; });
+  }
+
+  function renderResched() {
+    var sugs = currentSuggestions();
+    var over = sugs.filter(function (s) { return s.overdue; });
+    var none = sugs.filter(function (s) { return !s.overdue; });
+    document.getElementById("resched-sub").textContent = over.length
+      ? over.length + " overdue task" + (over.length === 1 ? " needs" : "s need") + " a new deadline. Nothing changes until you accept."
+      : "No overdue tasks right now.";
+    reschedBody.textContent = "";
+    over.forEach(function (s) { reschedBody.appendChild(suggestionCard(s)); });
+    if (none.length) {
+      var g = el("button", "group", (noDeadlineOpen ? "▾" : "▸") + " No deadline yet (" + none.length + ")");
+      g.type = "button";
+      g.id = "no-deadline-toggle";
+      reschedBody.appendChild(g);
+      if (noDeadlineOpen) none.forEach(function (s) { reschedBody.appendChild(suggestionCard(s)); });
+    }
+    var n = over.length + (noDeadlineOpen ? none.length : 0);
+    reschedAll.textContent = "Accept all (" + n + ")";
+    reschedAll.disabled = !n;
+  }
+
+  function applyDeadline(id, date) {
+    itemById(id).deadline = date;
+    delete picked[id];
+    if (editingId === id) editingId = null;
+  }
+
+  function openResched() { overlayEl.classList.add("open"); renderResched(); }
+  function closeResched() { overlayEl.classList.remove("open"); editingId = null; }
+
+  // ---- Top-level render: the list or the calendar, plus the badge ----
+  function render() {
+    listViewEl.hidden = view !== "list";
+    calViewEl.hidden = view !== "calendar";
+    Array.prototype.forEach.call(viewToggleEl.children, function (b) { b.classList.toggle("active", b.dataset.view === view); });
+    renderTagFilter();
+    if (view === "list") renderList(); else renderCalendar();
+    var n = overdueCount();
+    reschedBadge.textContent = n;
+    reschedBadge.style.display = n ? "" : "none";
+    reschedBtn.disabled = !items.some(function (it) { return !it.done && (!it.deadline || isOverdue(it)); });
+    if (overlayEl.classList.contains("open")) renderResched();
+  }
+
+  // ---- Events ----
+  viewToggleEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    view = b.dataset.view;
+    saveView();
+    render();
+  });
+  document.getElementById("cal-prev").addEventListener("click", function () { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); selDay = null; render(); });
+  document.getElementById("cal-next").addEventListener("click", function () { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); selDay = null; render(); });
+  document.getElementById("cal-today").addEventListener("click", function () { month = startOfMonth(new Date()); selDay = todayStr(); render(); });
+  gridEl.addEventListener("click", function (e) {
+    var d = e.target.closest(".day");
+    if (!d) return;
+    selDay = d.dataset.date;
+    renderCalendar();
+  });
+  calNoteEl.addEventListener("click", function (e) {
+    if (e.target.id === "go-list") { view = "list"; saveView(); render(); }
+  });
+  dayPanelEl.addEventListener("click", function (e) {
+    if (e.target.id === "day-close") { selDay = null; render(); return; }
+    var chip = e.target.closest(".tagchip");
+    if (chip) { tagFilter = chip.dataset.tag; render(); return; }
+    var r = e.target.closest(".prow");
+    if (!r) return;
+    var item = itemById(Number(r.dataset.id));
+    if (!item) return;
+    if (e.target.matches('input[type="checkbox"]')) setDone(item, e.target.checked);
+    else if (e.target.closest(".delete")) deleteItems([item]);
+  });
+
+  reschedBtn.addEventListener("click", openResched);
+  document.getElementById("resched-x").addEventListener("click", closeResched);
+  document.getElementById("resched-close").addEventListener("click", closeResched);
+  overlayEl.addEventListener("click", function (e) { if (e.target === overlayEl) closeResched(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && overlayEl.classList.contains("open")) closeResched(); });
+
+  reschedBody.addEventListener("click", function (e) {
+    if (e.target.id === "no-deadline-toggle") { noDeadlineOpen = !noDeadlineOpen; renderResched(); return; }
+    var act = e.target.dataset.act, card = e.target.closest(".sug");
+    if (!act || !card) return;
+    var id = Number(card.dataset.id);
+    var s = suggestDeadlines(items, todayStr()).filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    if (act === "accept") {
+      applyDeadline(id, picked[id] || s.date);
+      toast("Deadline set to " + niceDate(itemById(id).deadline));
+      change();
+    } else if (act === "skip") {
+      skipped[id] = true;
+      renderResched();
+    } else if (act === "edit") {
+      editingId = editingId === id ? null : id;
+      renderResched();
+    }
+  });
+  reschedBody.addEventListener("change", function (e) {
+    if (e.target.dataset.role !== "date") return;
+    var id = Number(e.target.closest(".sug").dataset.id);
+    if (isValidDate(e.target.value) && e.target.value >= todayStr()) picked[id] = e.target.value;
+    renderResched();
+  });
+  reschedAll.addEventListener("click", function () {
+    var sugs = currentSuggestions().filter(function (s) { return s.overdue || noDeadlineOpen; });
+    sugs.forEach(function (s) { applyDeadline(s.id, picked[s.id] || s.date); });
+    toast(sugs.length + " deadline" + (sugs.length === 1 ? "" : "s") + " updated");
+    change();
+  });
+
+  // ================= Export and import =================
+  function download(name, mime, content) {
+    var url = URL.createObjectURL(new Blob([content], { type: mime }));
+    var a = el("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // A CSV cell: quote if needed, and prefix a ' when it starts with = + - @ (spreadsheet formula injection).
+  function csvCell(v) {
+    var s = v === null || v === undefined ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  document.getElementById("export-json").addEventListener("click", function () {
+    var data = { version: 1, exported_at: new Date().toISOString(), items: plainItems() };
+    download("todo-backup-" + todayStr() + ".json", "application/json", JSON.stringify(data, null, 2));
+  });
+  document.getElementById("export-csv").addEventListener("click", function () {
+    var rows = [["id", "text", "urgency", "deadline", "done", "tags", "repeat"]];
+    plainItems().forEach(function (it) {
+      rows.push([it.id, it.text, it.urgency, it.deadline, it.done, it.tags.join(";"), it.repeat]);
+    });
+    download("todo-export-" + todayStr() + ".csv", "text/csv", rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n");
+  });
+
+  // Validate a backup file. Returns a clean item list, or throws an Error whose message says what is wrong.
+  function parseBackup(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { throw new Error("The file is not valid JSON."); }
+    if (data && !Array.isArray(data) && typeof data === "object" && data.version !== undefined && data.version !== 1) throw new Error("Unsupported backup version.");
+    var list = Array.isArray(data) ? data : (data && typeof data === "object" ? data.items : null);
+    if (!Array.isArray(list)) throw new Error("The file has no list of tasks.");
+    var seen = {};
+    return list.map(function (it, i) {
+      var n = "Task " + (i + 1) + ": ";
+      if (!it || typeof it !== "object" || Array.isArray(it)) throw new Error(n + "not an object.");
+      if (typeof it.id !== "number" || !Number.isSafeInteger(it.id)) throw new Error(n + "id must be a whole number.");
+      if (seen[it.id]) throw new Error(n + "duplicate id.");
+      seen[it.id] = true;
+      if (typeof it.text !== "string" || !it.text.trim()) throw new Error(n + "text is missing.");
+      if (it.urgency !== undefined && it.urgency !== null && cleanUrgency(it.urgency) === null) throw new Error(n + "invalid urgency.");
+      if (it.deadline !== undefined && it.deadline !== null) {
+        if (!isValidDate(it.deadline)) throw new Error(n + "invalid deadline.");
+      }
+      if (typeof it.done !== "boolean") throw new Error(n + "done must be true or false.");
+      if (it.tags !== undefined && it.tags !== null && !Array.isArray(it.tags)) throw new Error(n + "tags must be a list.");
+      if (it.repeat !== undefined && it.repeat !== null && REPEATS.indexOf(it.repeat) === -1) throw new Error(n + "invalid repeat.");
+      return cleanItem({ id: it.id, text: it.text.trim(), urgency: it.urgency, deadline: it.deadline, done: it.done, tags: it.tags, repeat: it.repeat });
+    });
+  }
+
+  var importFile = document.getElementById("import-file");
+  document.getElementById("import-btn").addEventListener("click", function () { importFile.click(); });
+  importFile.addEventListener("change", function () {
+    var file = importFile.files[0];
+    importFile.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast("Import failed: file is too large.", 4000); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var list;
+      try { list = parseBackup(String(reader.result)); } catch (err) { toast("Import failed: " + err.message, 4000); return; }
+      var msg = "Replace your " + items.length + " current task" + (items.length === 1 ? "" : "s") + " with " + list.length + " task" + (list.length === 1 ? "" : "s") + " from this file?";
+      if (!window.confirm(msg)) return;
+      items = list;
+      selDay = null;
+      change();
+      toast("Imported " + list.length + " task" + (list.length === 1 ? "" : "s"), 3000);
+    };
+    reader.onerror = function () { toast("Import failed: could not read the file.", 4000); };
+    reader.readAsText(file);
+  });
+
+  // ================= Dark mode =================
+  var themeBtn = document.getElementById("theme-btn");
+  var darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function storedTheme() {
+    try { var v = localStorage.getItem(THEME_KEY); return v === "dark" || v === "light" ? v : null; } catch (e) { return null; }
+  }
+  function currentTheme() { return storedTheme() || (darkQuery && darkQuery.matches ? "dark" : "light"); }
+  function applyTheme() {
+    var stored = storedTheme();
+    if (stored) document.documentElement.setAttribute("data-theme", stored);
+    else document.documentElement.removeAttribute("data-theme");
+    var dark = currentTheme() === "dark";
+    themeBtn.textContent = dark ? "☀" : "☾";   // shows what a click switches to
+    themeBtn.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    themeBtn.setAttribute("aria-label", themeBtn.title);
+  }
+  themeBtn.addEventListener("click", function () {
+    try { localStorage.setItem(THEME_KEY, currentTheme() === "dark" ? "light" : "dark"); } catch (e) {}
+    applyTheme();
+  });
+  if (darkQuery) {
+    var onSystemChange = function () { applyTheme(); };
+    if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSystemChange);
+    else if (darkQuery.addListener) darkQuery.addListener(onSystemChange);
+  }
+  applyTheme();
+
+  init();
+})();
+</script>
+</body>
+</html>

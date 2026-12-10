@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do Mockups: Calendar and Reschedule</title>
+<style>
+  :root{--bg:#f1f3f7;--card:#fff;--text:#1f2430;--muted:#8a91a0;--line:#e6e9ef;--accent:#3b6df0;
+    --high:#d93a3a;--medium:#e8a317;--low:#4a90d9;--overdue-bg:#fdecec;--accent-soft:#eaf0fe;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px 48px}
+  .label{max-width:760px;margin:28px auto 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .label:first-child{margin-top:0}
+  .card{max-width:760px;margin:0 auto;background:var(--card);border-radius:20px;padding:28px;box-shadow:0 8px 30px rgba(31,36,48,.08)}
+  h1{margin:0 0 16px;font-size:30px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .seg{display:inline-flex;background:var(--bg);border-radius:999px;padding:3px}
+  .seg button{border:0;background:none;padding:7px 16px;border-radius:999px;font:inherit;font-size:14px;color:var(--muted);cursor:pointer}
+  .seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .rs{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+  .badge{background:var(--high);color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:1px 7px}
+  .nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .nav h2{margin:0;font-size:20px;flex:1}
+  .nav button{border:1px solid var(--line);background:#fff;border-radius:10px;height:34px;min-width:34px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .dow{padding:8px 0;text-align:center;font-size:12px;font-weight:600;color:var(--muted);background:#fafbfc;border-bottom:1px solid var(--line)}
+  .day{min-height:92px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0}
+  .day:nth-child(7n+14){border-right:0}
+  .day.out{background:#fafbfc}.day.out .n{color:#c3c8d2}
+  .day.sel{background:var(--accent-soft)}
+  .n{font-size:12px;font-weight:600;color:var(--text);width:22px;height:22px;display:grid;place-items:center;border-radius:50%}
+  .day.today .n{background:var(--accent);color:#fff}
+  .chip{font-size:11.5px;line-height:1.25;padding:2px 6px;border-radius:5px;border-left:3px solid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip.high{background:#fbe6e6;border-color:var(--high);color:#8f2222}
+  .chip.medium{background:#fcf1d6;border-color:var(--medium);color:#7d5806}
+  .chip.low{background:#e3eefa;border-color:var(--low);color:#255a8f}
+  .chip.none{background:#eef0f4;border-color:#aab0bd;color:#555c6b}
+  .chip.over{background:var(--overdue-bg);border-color:var(--high);color:var(--high);font-weight:600}
+  .chip.done{opacity:.5;text-decoration:line-through}
+  .more{font-size:11.5px;color:var(--accent);font-weight:600;padding-left:4px}
+  .below{margin-top:12px;font-size:13px;color:var(--muted)}.below a{color:var(--accent);cursor:pointer}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .panel{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;box-shadow:0 4px 16px rgba(31,36,48,.06)}
+  .panel h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+  .x{color:var(--muted);font-size:20px;font-weight:400;cursor:pointer}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:0}
+  .cb{width:20px;height:20px;border:2px solid #c3c8d2;border-radius:6px;flex:none}
+  .cb.on{background:var(--accent);border-color:var(--accent)}
+  .t{flex:1;min-width:0}.t.done{color:var(--muted);text-decoration:line-through}
+  .tag{color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
+  .tag.high{background:var(--high)}.tag.medium{background:var(--medium)}.tag.low{background:var(--low)}.tag.none{background:#aab0bd}
+  .ghost{color:var(--muted);font-size:18px}
+  /* reschedule */
+  .sub{color:var(--muted);font-size:14px;margin:-6px 0 18px}
+  .sug{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;gap:8px}
+  .sug.over{border-left:4px solid var(--high)}
+  .sh{display:flex;align-items:center;gap:10px}
+  .sh .t{font-weight:600}
+  .dates{display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap}
+  .old{color:var(--high);text-decoration:line-through}
+  .arrow{color:var(--muted)}
+  .new{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:8px;padding:3px 10px}
+  .why{font-size:12.5px;color:var(--muted)}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  .btn.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .group{display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .phones{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;max-width:760px;margin:0 auto}
+  .phone{width:300px;background:var(--card);border-radius:24px;padding:18px 14px;box-shadow:0 8px 30px rgba(31,36,48,.08);border:6px solid #1f2430}
+  .phone .grid .day{min-height:46px;padding:3px;align-items:center}
+  .phone .n{font-size:11px;width:20px;height:20px}
+  .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+  .dot{width:6px;height:6px;border-radius:50%}
+  .dot.high{background:var(--high)}.dot.medium{background:var(--medium)}.dot.low{background:var(--low)}.dot.none{background:#aab0bd}
+  .phone h2{font-size:16px}
+</style>
+</head>
+<body>
+
+<div class="label">1 · Calendar view, December 2026 (today = Thu 10 Dec, week starts Monday)</div>
+<div class="card">
+  <h1>My To-Do</h1>
+  <div class="top">
+    <div class="seg"><button>List</button><button class="on">Calendar</button></div>
+    <button class="rs"><span>&#8635; Reschedule</span><span class="badge">3</span></button>
+  </div>
+  <div class="nav">
+    <button>&#8249;</button><h2>December 2026</h2><button>Today</button><button>&#8250;</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="legend">
+    <span><i style="background:var(--high)"></i>High</span><span><i style="background:var(--medium)"></i>Medium</span>
+    <span><i style="background:var(--low)"></i>Low</span><span><i style="background:#aab0bd"></i>No urgency</span>
+    <span><i style="background:var(--overdue-bg);border:1px solid var(--high)"></i>Overdue</span>
+  </div>
+  <div class="below"><a>2 tasks have no deadline</a></div>
+
+  <div class="panel">
+    <h3>Fri 18 Dec · 4 tasks <span class="x">&times;</span></h3>
+    <div class="row"><span class="cb"></span><span class="t">Email Sam</span><span class="tag low">Low</span><span class="ghost">&times;</span></div>
+    <div class="row"><span class="cb"></span><span class="t">Submit expense report</span><span class="tag medium">Medium</span><span class="ghost">&times;</span></div>
+    <div class="row"><span class="cb"></span><span class="t">Call the bank</span><span class="tag high">High</span><span class="ghost">&times;</span></div>
+    <div class="row"><span class="cb on"></span><span class="t done">Order flowers</span><span class="tag none">&ndash;</span><span class="ghost">&times;</span></div>
+  </div>
+</div>
+
+<div class="label">2 · Smart rescheduling panel</div>
+<div class="card">
+  <h1>Reschedule</h1>
+  <p class="sub">3 tasks need a new deadline. Nothing changes until you accept.</p>
+
+  <div class="sug over">
+    <div class="sh"><span class="cb"></span><span class="t">Pay rent</span><span class="tag high">High</span></div>
+    <div class="dates"><span class="old">Tue 8 Dec</span><span class="arrow">&rarr;</span><span class="new">Thu 10 Dec</span></div>
+    <div class="why">High urgency: due today.</div>
+    <div class="acts"><button class="btn p">Accept</button><button class="btn">Edit date</button><button class="btn">Skip</button></div>
+  </div>
+  <div class="sug over">
+    <div class="sh"><span class="cb"></span><span class="t">Renew passport</span><span class="tag medium">Medium</span></div>
+    <div class="dates"><span class="old">Fri 4 Dec</span><span class="arrow">&rarr;</span><span class="new">Mon 14 Dec</span></div>
+    <div class="why">Medium urgency: +2 days is Sat 12 Dec, moved to Monday (weekend skipped).</div>
+    <div class="acts"><button class="btn p">Accept</button><button class="btn">Edit date</button><button class="btn">Skip</button></div>
+  </div>
+  <div class="sug over">
+    <div class="sh"><span class="cb"></span><span class="t">Water the plants</span><span class="tag low">Low</span></div>
+    <div class="dates"><span class="old">Mon 7 Dec</span><span class="arrow">&rarr;</span><span class="new">Tue 15 Dec</span></div>
+    <div class="why">Low urgency: +5 days, and Tue 15 Dec has free capacity.</div>
+    <div class="acts"><button class="btn p">Accept</button><button class="btn">Edit date</button><button class="btn">Skip</button></div>
+  </div>
+
+  <div class="group"><span>No deadline yet (2) &#9656;</span></div>
+
+  <div class="foot"><span>Spreads work to at most 3 tasks per day, weekdays only.</span><span><button class="btn">Close</button> <button class="btn p">Accept all (3)</button></span></div>
+</div>
+
+<div class="label">3 · Phone width, calendar and day panel</div>
+<div class="phones">
+  <div class="phone">
+    <div class="seg" style="margin-bottom:10px"><button>List</button><button class="on">Calendar</button></div>
+    <div class="nav"><button>&#8249;</button><h2>Dec 2026</h2><button>&#8250;</button></div>
+    <div class="grid" id="pgrid"></div>
+  </div>
+  <div class="phone">
+    <div class="panel" style="margin:0;box-shadow:none;border:0;padding:0">
+      <h3>Fri 18 Dec · 4 tasks <span class="x">&times;</span></h3>
+      <div class="row"><span class="cb"></span><span class="t">Email Sam</span><span class="tag low">Low</span></div>
+      <div class="row"><span class="cb"></span><span class="t">Submit expense report</span><span class="tag medium">Med</span></div>
+      <div class="row"><span class="cb"></span><span class="t">Call the bank</span><span class="tag high">High</span></div>
+      <div class="row"><span class="cb on"></span><span class="t done">Order flowers</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Mock data for December 2026. Monday-first grid starts Mon 30 Nov.
+  var tasks = {
+    '2026-12-04':[['Renew passport','medium','over']],
+    '2026-12-07':[['Water the plants','low','over']],
+    '2026-12-08':[['Pay rent','high','over']],
+    '2026-12-11':[['Team presentation','high']],
+    '2026-12-13':[['Plan trip','medium']],
+    '2026-12-16':[['Dentist','medium','done']],
+    '2026-12-18':[['Email Sam','low'],['Submit expense report','medium'],['Call the bank','high'],['Order flowers','none','done']],
+    '2026-12-22':[['Wrap gifts','low']],
+    '2026-12-31':[['Book flights','high']]
+  };
+  var dows=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  function pad(n){return String(n).padStart(2,'0')}
+  function build(id,phone){
+    var g=document.getElementById(id),h='';
+    dows.forEach(function(d){h+='<div class="dow">'+(phone?d[0]:d)+'</div>'});
+    var start=new Date(2026,10,30);
+    for(var i=0;i<35;i++){
+      var d=new Date(start);d.setDate(start.getDate()+i);
+      var k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+      var out=d.getMonth()!==11, cls='day'+(out?' out':'')+(k==='2026-12-10'?' today':'')+(k==='2026-12-18'?' sel':'');
+      var list=tasks[k]||[], body='';
+      if(phone){
+        body='<div class="dots">'+list.slice(0,4).map(function(t){return '<span class="dot '+t[1]+'"></span>'}).join('')+'</div>';
+      } else {
+        list.slice(0,3).forEach(function(t){
+          var c='chip '+(t[2]==='over'?'over':t[1])+(t[2]==='done'?' done':'');
+          body+='<div class="'+c+'">'+t[0]+'</div>';
+        });
+        if(list.length>3) body+='<div class="more">+'+(list.length-3)+' more</div>';
+      }
+      h+='<div class="'+cls+'"><div class="n">'+d.getDate()+'</div>'+body+'</div>';
+    }
+    g.innerHTML=h;
+  }
+  build('grid',false);build('pgrid',true);
+</script>
+</body>
+</html>
