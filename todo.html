@@ -131,7 +131,8 @@
     box-shadow: 0 4px 24px var(--shadow);
     padding: 24px;
   }
-  h1 { margin: 0 0 16px; font-size: 1.6rem; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 
   form { display: flex; gap: 8px; margin-bottom: 12px; }
   form input[type="text"], .search {
@@ -240,7 +241,7 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .btn:disabled { opacity: 0.45; cursor: default; }
   #resched-btn { border-radius: 999px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; }
-  #theme-btn { border-radius: 999px; width: 34px; height: 34px; padding: 0; font-size: 1rem; line-height: 1; }
+  #theme-select button { padding: 5px 11px; font-size: 0.8rem; }
   .badge { background: var(--high); color: #fff; border-radius: 999px; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; }
   .tag { color: #fff; font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--neutral); }
   .tag.high { background: var(--high); } .tag.medium { background: var(--medium); } .tag.low { background: var(--low); }
@@ -321,7 +322,13 @@
 </head>
 <body>
 <div class="card">
-  <h1>My To-Do</h1>
+  <div class="head">
+    <h1>My To-Do</h1>
+    <div class="seg" id="theme-select" role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="light" title="Day theme">&#9728; Day</button>
+      <button type="button" data-theme-choice="dark" title="Night theme">&#9790; Night</button>
+    </div>
+  </div>
   <p class="notice" id="notice" hidden>Database server not running: tasks are saved in this browser only. Start it with <code>python server.py</code>.</p>
 
   <form id="add-form">
@@ -338,7 +345,6 @@
       <button type="button" data-view="calendar">Calendar</button>
     </div>
     <div class="top-right">
-      <button type="button" class="btn" id="theme-btn" aria-label="Switch theme"></button>
       <button type="button" class="btn" id="resched-btn"><span>&#8635; Reschedule</span><span class="badge" id="resched-badge">0</span></button>
     </div>
   </div>
@@ -1295,23 +1301,27 @@
   });
 
   // ================= Dark mode =================
-  var themeBtn = document.getElementById("theme-btn");
+  var themeSelect = document.getElementById("theme-select");
   var darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function storedTheme() {
     try { var v = localStorage.getItem(THEME_KEY); return v === "dark" || v === "light" ? v : null; } catch (e) { return null; }
   }
-  function currentTheme() { return storedTheme() || (darkQuery && darkQuery.matches ? "dark" : "light"); }
   function applyTheme() {
     var stored = storedTheme();
     if (stored) document.documentElement.setAttribute("data-theme", stored);
     else document.documentElement.removeAttribute("data-theme");
-    var dark = currentTheme() === "dark";
-    themeBtn.textContent = dark ? "☀" : "☾";   // shows what a click switches to
-    themeBtn.title = dark ? "Switch to light mode" : "Switch to dark mode";
-    themeBtn.setAttribute("aria-label", themeBtn.title);
+    var choice = stored || (darkQuery && darkQuery.matches ? "dark" : "light");   // no saved choice: show the system theme
+    themeSelect.querySelectorAll("button").forEach(function (b) {
+      var on = b.getAttribute("data-theme-choice") === choice;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
-  themeBtn.addEventListener("click", function () {
-    try { localStorage.setItem(THEME_KEY, currentTheme() === "dark" ? "light" : "dark"); } catch (e) {}
+  themeSelect.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-theme-choice]");
+    if (!b) return;
+    var choice = b.getAttribute("data-theme-choice");
+    try { localStorage.setItem(THEME_KEY, choice); } catch (err) {}
     applyTheme();
   });
   if (darkQuery) {
